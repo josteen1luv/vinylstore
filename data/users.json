@@ -1,0 +1,16 @@
+[
+  {
+    "id": "b9741dbd-0ca1-4c7f-ba2b-94d803d2d615",
+    "firstName": "Vladyslav",
+    "lastName": "Gorchakov",
+    "email": "vladyslav.gorchakov@gmail.com",
+    "password": "$2b$05$QXKw9d./q2qIGyJ1UXa1LuxzIF6kXW/tGNEE0NugBYHtvcfV8I6Jm"
+  },
+  {
+    "id": "4a2b0211-940e-48a9-86c9-22a7c7a1dfec",
+    "firstName": "Test",
+    "lastName": "User",
+    "email": "testuser@gmail.com",
+    "password": "$2b$05$Li2TdbtAudMzluFGTbMK9ur405VH1.V63KaPnWv.1uFtIR4.hzqOu"
+  }
+]

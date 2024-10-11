@@ -1,32 +1,31 @@
-const http = require('http');
-const { version } = require('./package.json');
+const express = require('express');
+
+const errorMiddleware = require('./middlewares/error-middleware');
+const logRequest = require('./middlewares/logger-middleware');
+
+require('./listeners/profile-updated-listener');
+
 const logger = require('./logger');
+const userRouter = require('./routers/user-router');
+const postRouter = require('./routers/post-router');
 
-const RESPONSE_STATUS = { OK: 200, NOT_FOUND: 404 };
+const { PORT } = require('./constants');
 
-const server = http.createServer((req, res) => {
-    if (req.url === '/health' && req.method === 'GET') {
-        logger.info(`Incoming request: ${req.method} ${req.url}`);
+const app = express();
+app.use(express.json());
+app.use(logRequest);
+app.use('/', userRouter);
+app.use('/', postRouter);
 
-        const headers = {
-            'Content-Type': 'application/json',
-            'X-Powered-By': 'Node.js',
-            'Cache-Control': 'no-cache, no-store, must-revalidate',
-            Connection: 'keep-alive',
-            Date: new Date().toUTCString(),
-        };
+// errorMiddleware has to be last
+app.use(errorMiddleware);
 
-        res.writeHead(RESPONSE_STATUS.OK, headers);
-        res.end(JSON.stringify({ version }));
-    } else {
-        logger.error(
-            `${RESPONSE_STATUS.NOT_FOUND} - Not Found: ${req.method} ${req.url}`
-        );
-        res.writeHead(RESPONSE_STATUS.NOT_FOUND, {
-            'Content-Type': 'text/plain',
-        });
-        res.end(`${RESPONSE_STATUS.NOT_FOUND} - Not Found`);
+const startServer = () => {
+    try {
+        app.listen(PORT, () => logger.info(`Server running on port ${PORT}`));
+    } catch (e) {
+        console.log(e);
     }
-});
+};
 
-module.exports = server;
+module.exports = startServer;
