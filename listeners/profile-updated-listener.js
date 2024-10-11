@@ -1,10 +1,7 @@
-const dotenv = require('dotenv');
 const nodemailer = require('nodemailer');
 
 const userEvents = require('../events/user-events');
 const logger = require('../logger');
-
-dotenv.config();
 
 const transporter = nodemailer.createTransport({
     service: 'gmail',

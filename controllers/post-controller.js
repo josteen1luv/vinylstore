@@ -17,19 +17,13 @@ const postController = {
             next(error);
         }
     },
-
-    getUserPosts: async (req, res, next) => {
+    getAuthenticatedUserPosts: async (req, res, next) => {
         try {
-            // ID is taken from request params, else uses authenticated user's ID
-            const { id } = req.params;
-            const userId = id || req.user.id;
-
+            const userId = req.user.id;
             const posts = await postService.getUserPosts(userId);
 
             if (posts.length === 0) {
-                return res
-                    .status(RESPONSE_STATUS.NOT_FOUND)
-                    .json({ message: 'No posts found for this user' });
+                return res.status(RESPONSE_STATUS.OK).json([]);
             }
 
             res.status(RESPONSE_STATUS.OK).json(posts);
@@ -37,30 +31,52 @@ const postController = {
             next(error);
         }
     },
+    getUserPosts: async (req, res, next) => {
+        try {
+            const userId = req.params.userId;
+            const posts = await postService.getUserPosts(userId);
+            if (posts.length === 0) {
+                return res.status(RESPONSE_STATUS.OK).json([]);
+            }
 
+            res.status(RESPONSE_STATUS.OK).json(posts);
+        } catch (error) {
+            next(error);
+        }
+    },
+    getPostById: async (req, res, next) => {
+        try {
+            const { postId } = req.params;
+            const post = await postService.getPostById(postId);
+
+            if (!post) {
+                return res
+                    .status(RESPONSE_STATUS.NOT_FOUND)
+                    .json({ message: 'Post not found' });
+            }
+            return res.status(RESPONSE_STATUS.OK).json(post);
+        } catch (error) {
+            next(error);
+        }
+    },
     updatePost: async (req, res, next) => {
         try {
             const { title, description } = req.body;
             const userId = req.user.id;
             const { postId } = req.params;
 
-            const updatedPost = await postService.updatePost(
+            const { post, status, message } = await postService.updatePost(
                 userId,
                 postId,
                 title,
                 description
             );
-            if (updatedPost === RESPONSE_STATUS.NOT_FOUND)
-                return res
-                    .status(RESPONSE_STATUS.NOT_FOUND)
-                    .json({ message: 'Post not found' });
 
-            if (updatedPost === RESPONSE_STATUS.UNAUTHORIZED)
-                return res.status(RESPONSE_STATUS.UNAUTHORIZED).json({
-                    message: 'Not authorized to update this post',
-                });
-
-            res.status(RESPONSE_STATUS.OK).json(updatedPost);
+            // if error
+            if (!post) {
+                return res.status(status).json({ message });
+            }
+            res.status(status).json(post);
         } catch (error) {
             next(error);
         }
@@ -71,18 +87,15 @@ const postController = {
             const userId = req.user.id;
             const { postId } = req.params;
 
-            const deletedPost = await postService.deletePost(userId, postId);
-            if (deletedPost === RESPONSE_STATUS.NOT_FOUND)
-                return res
-                    .status(RESPONSE_STATUS.NOT_FOUND)
-                    .json({ message: 'Post not found' });
-
-            if (deletedPost === RESPONSE_STATUS.UNAUTHORIZED)
-                return res.status(RESPONSE_STATUS.UNAUTHORIZED).json({
-                    message: 'Not authorized to delete this post',
-                });
-
-            res.status(RESPONSE_STATUS.OK).json(deletedPost);
+            const { fulfilled, status, message } = await postService.deletePost(
+                userId,
+                postId
+            );
+            // if error
+            if (!fulfilled) {
+                return res.status(status).json({ message });
+            }
+            res.status(status).json('Successfully deleted');
         } catch (error) {
             next(error);
         }

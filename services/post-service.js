@@ -1,13 +1,27 @@
 const fs = require('fs').promises;
 const uuid = require('uuid');
+
+const createPostDto = require('../dtos/post-dto');
 const { POST_FILE_PATH, RESPONSE_STATUS } = require('../constants');
 
 const findIndex = ({ posts, postId, userId }) => {
-    const postIndex = posts.findIndex((post) => post.id === postId);
-    if (postIndex === -1) return RESPONSE_STATUS.NOT_FOUND;
-    const isOwner = posts[postIndex].authorId === userId;
-    if (!isOwner) return RESPONSE_STATUS.UNAUTHORIZED;
-    return postIndex;
+    const result = posts.findIndex((post) => post.id === postId);
+    if (result === -1) {
+        return {
+            postIndex: null,
+            status: RESPONSE_STATUS.NOT_FOUND,
+            message: 'Post not found',
+        };
+    }
+    const isOwner = posts[result].authorId === userId;
+    if (!isOwner) {
+        return {
+            postIndex: null,
+            status: RESPONSE_STATUS.UNAUTHORIZED,
+            message: 'Not authorized to manage this post',
+        };
+    }
+    return { postIndex: result, status: RESPONSE_STATUS.OK, message: null };
 };
 
 const postService = {
@@ -26,41 +40,68 @@ const postService = {
         posts.push(newPost);
         await fs.writeFile(POST_FILE_PATH, JSON.stringify(posts, null, 2));
 
-        return newPost;
+        return createPostDto(newPost);
     },
     getUserPosts: async (userId) => {
         const data = await fs.readFile(POST_FILE_PATH, 'utf-8');
         const posts = JSON.parse(data);
-        return posts.filter((post) => post.authorId === userId);
+        const filteredPosts = posts.filter((post) => post.authorId === userId);
+        return filteredPosts.map(createPostDto);
+    },
+    getPostById: async (postId) => {
+        const data = await fs.readFile(POST_FILE_PATH, 'utf-8');
+        const posts = JSON.parse(data);
+        const post = posts.find((post) => post.id === postId);
+
+        if (!post) {
+            return null;
+        }
+        return createPostDto(post);
     },
     updatePost: async (userId, postId, title, description) => {
         const data = await fs.readFile(POST_FILE_PATH, 'utf-8');
         const posts = JSON.parse(data);
 
-        const postIndex = findIndex({ posts, postId, userId });
+        const { postIndex, status, message } = findIndex({
+            posts,
+            postId,
+            userId,
+        });
+        if (postIndex) {
+            posts[postIndex].title = title;
+            posts[postIndex].description = description;
 
-        posts[postIndex].title = title;
-        posts[postIndex].description = description;
+            await fs.writeFile(POST_FILE_PATH, JSON.stringify(posts, null, 2));
+        }
 
-        await fs.writeFile(POST_FILE_PATH, JSON.stringify(posts, null, 2));
-        return posts[postIndex];
+        return {
+            post: postIndex ? createPostDto(posts[postIndex]) : null,
+            status,
+            message,
+        };
     },
 
     deletePost: async (userId, postId) => {
         const data = await fs.readFile(POST_FILE_PATH, 'utf-8');
         const posts = JSON.parse(data);
 
-        const postIndex = findIndex({ posts, postId, userId });
+        const { postIndex, status, message } = findIndex({
+            posts,
+            postId,
+            userId,
+        });
 
-        const filteredPosts = posts.filter(
-            (post) => post.id !== posts[postIndex].postId
-        );
-        await fs.writeFile(
-            POST_FILE_PATH,
-            JSON.stringify(filteredPosts, null, 2)
-        );
+        if (postIndex) {
+            const filteredPosts = posts.filter(
+                (post) => post.id !== posts[postIndex].id
+            );
+            await fs.writeFile(
+                POST_FILE_PATH,
+                JSON.stringify(filteredPosts, null, 2)
+            );
+        }
 
-        return posts[postIndex];
+        return { fulfilled: !!postIndex, status, message };
     },
 };
 

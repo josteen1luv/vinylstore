@@ -1,7 +1,4 @@
-const dotenv = require('dotenv');
 const path = require('path');
-
-dotenv.config();
 
 const RESPONSE_STATUS = {
     OK: 200,
@@ -22,10 +19,13 @@ const USER_BACKUP_FILE_PATH = path.join(
     './data-backup/users-backup.json'
 );
 
+const BCRYPT_SALT = 5;
+
 module.exports = {
     RESPONSE_STATUS,
     PORT,
     USER_FILE_PATH,
     POST_FILE_PATH,
     USER_BACKUP_FILE_PATH,
+    BCRYPT_SALT,
 };

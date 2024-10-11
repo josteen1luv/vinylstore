@@ -1,18 +1,21 @@
 const jwt = require('jsonwebtoken');
-const dotenv = require('dotenv');
-
-dotenv.config();
-
+const { RESPONSE_STATUS } = require('../constants');
 const authMiddleware = (req, res, next) => {
     const authHeader = req.headers.authorization;
 
-    if (!authHeader)
-        return res.status(401).json({ message: 'No token provided' });
-
+    if (!authHeader) {
+        return res
+            .status(RESPONSE_STATUS.UNAUTHORIZED)
+            .json({ message: 'Not authorized (no token provided)' });
+    }
     const token = authHeader.split(' ')[1];
 
     jwt.verify(token, process.env.JWT_SECRET_KEY, (err, decoded) => {
-        if (err) return res.status(401).json({ message: 'Invalid token' });
+        if (err) {
+            return res
+                .status(RESPONSE_STATUS.UNAUTHORIZED)
+                .json({ message: 'Invalid token' });
+        }
 
         req.user = decoded;
         next();
