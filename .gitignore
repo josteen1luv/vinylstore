@@ -2,4 +2,5 @@
 node_modules
 app.log
 .idea
+build
 # data and data-backup folders should be added as well, but for the course they're not
