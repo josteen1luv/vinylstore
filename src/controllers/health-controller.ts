@@ -1,10 +1,15 @@
-const { version } = require('../../package.json');
-const { RESPONSE_STATUS } = require('../constants');
+import { Request, Response, NextFunction } from 'express';
+import { version } from '../../package.json';
+import { RESPONSE_STATUS } from '../constants';
 
 const HealthController = {
-    health: async (req, res, next) => {
+    health: async (
+        req: Request,
+        res: Response,
+        next: NextFunction
+    ): Promise<void> => {
         try {
-            const headers = {
+            const headers: { [key: string]: string } = {
                 'Content-Type': 'application/json',
                 'X-Powered-By': 'Node.js',
                 'Cache-Control': 'no-cache, no-store, must-revalidate',
@@ -20,4 +25,4 @@ const HealthController = {
     },
 };
 
-module.exports = HealthController;
+export default HealthController;

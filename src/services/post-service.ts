@@ -1,10 +1,37 @@
-const fs = require('fs').promises;
-const uuid = require('uuid');
+import { promises as fs } from 'fs';
+import { v4 } from 'uuid';
+import createPostDto from '../dtos/post-dto';
+import { POST_FILE_PATH, RESPONSE_STATUS } from '../constants';
+import { Post, PostDTO } from '../types/entities/post';
+import { ResponseStatus } from '../types/response-status';
 
-const createPostDto = require('../dtos/post-dto');
-const { POST_FILE_PATH, RESPONSE_STATUS } = require('../constants');
+type FindIndexArgs = {
+    posts: Post[];
+    postId: string;
+    userId: string;
+};
+type FindIndexResult = {
+    postIndex: number | null;
+    status: ResponseStatus;
+    message: string | null;
+};
 
-const findIndex = ({ posts, postId, userId }) => {
+type UpdatedPostResult = {
+    post: PostDTO | null;
+    status: ResponseStatus;
+    message: string | null;
+};
+type DeletedPostResult = {
+    fulfilled: boolean;
+    status: ResponseStatus;
+    message: string | null;
+};
+
+const findIndex = ({
+    posts,
+    postId,
+    userId,
+}: FindIndexArgs): FindIndexResult => {
     const result = posts.findIndex((post) => post.id === postId);
     if (result === -1) {
         return {
@@ -25,12 +52,16 @@ const findIndex = ({ posts, postId, userId }) => {
 };
 
 const postService = {
-    createPost: async (userId, title, description) => {
-        const data = await fs.readFile(POST_FILE_PATH, 'utf-8');
-        const posts = JSON.parse(data);
+    createPost: async (
+        userId: string,
+        title: string,
+        description: string
+    ): Promise<PostDTO> => {
+        const data: string = await fs.readFile(POST_FILE_PATH, 'utf-8');
+        const posts: Post[] = JSON.parse(data);
 
-        const newPost = {
-            id: uuid.v4(),
+        const newPost: Post = {
+            id: v4(),
             title,
             description,
             createdAt: new Date().toISOString(),
@@ -42,23 +73,30 @@ const postService = {
 
         return createPostDto(newPost);
     },
-    getUserPosts: async (userId) => {
-        const data = await fs.readFile(POST_FILE_PATH, 'utf-8');
-        const posts = JSON.parse(data);
-        const filteredPosts = posts.filter((post) => post.authorId === userId);
+    getUserPosts: async (userId: string): Promise<PostDTO[]> => {
+        const data: string = await fs.readFile(POST_FILE_PATH, 'utf-8');
+        const posts: Post[] = JSON.parse(data);
+        const filteredPosts: Post[] = posts.filter(
+            (post) => post.authorId === userId
+        );
         return filteredPosts.map(createPostDto);
     },
-    getPostById: async (postId) => {
-        const data = await fs.readFile(POST_FILE_PATH, 'utf-8');
-        const posts = JSON.parse(data);
-        const post = posts.find((post) => post.id === postId);
+    getPostById: async (postId: string): Promise<PostDTO | null> => {
+        const data: string = await fs.readFile(POST_FILE_PATH, 'utf-8');
+        const posts: Post[] = JSON.parse(data);
+        const post: Post | undefined = posts.find((post) => post.id === postId);
 
         if (!post) {
             return null;
         }
         return createPostDto(post);
     },
-    updatePost: async (userId, postId, title, description) => {
+    updatePost: async (
+        userId: string,
+        postId: string,
+        title: string,
+        description: string
+    ): Promise<UpdatedPostResult> => {
         const data = await fs.readFile(POST_FILE_PATH, 'utf-8');
         const posts = JSON.parse(data);
 
@@ -81,7 +119,10 @@ const postService = {
         };
     },
 
-    deletePost: async (userId, postId) => {
+    deletePost: async (
+        userId: string,
+        postId: string
+    ): Promise<DeletedPostResult> => {
         const data = await fs.readFile(POST_FILE_PATH, 'utf-8');
         const posts = JSON.parse(data);
 
@@ -92,8 +133,8 @@ const postService = {
         });
 
         if (postIndex) {
-            const filteredPosts = posts.filter(
-                (post) => post.id !== posts[postIndex].id
+            const filteredPosts: Post[] = posts.filter(
+                (post: Post) => post.id !== posts[postIndex].id
             );
             await fs.writeFile(
                 POST_FILE_PATH,
@@ -105,4 +146,4 @@ const postService = {
     },
 };
 
-module.exports = postService;
+export default postService;

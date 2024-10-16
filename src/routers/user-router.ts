@@ -1,14 +1,13 @@
-const UserRouter = require('express').Router;
-const userController = require('../controllers/user-controller');
-const authMiddleware = require('../middlewares/auth-middleware');
+import { Router } from 'express';
+import userController from '../controllers/user-controller';
+import authMiddleware from '../middlewares/auth-middleware';
 
-const router = new UserRouter();
+const router = Router();
 
 router.post('/register', userController.register);
 router.post('/login', userController.login);
 
 router.get('/profile', authMiddleware, userController.getProfile);
-
 router.put('/profile', authMiddleware, userController.updateProfile);
 
-module.exports = router;
+export default router;

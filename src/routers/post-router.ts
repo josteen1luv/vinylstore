@@ -1,8 +1,8 @@
-const PostRouter = require('express').Router;
-const postController = require('../controllers/post-controller');
-const authMiddleware = require('../middlewares/auth-middleware');
+import { Router } from 'express';
+import postController from '../controllers/post-controller';
+import authMiddleware from '../middlewares/auth-middleware';
 
-const router = new PostRouter();
+const router = Router();
 
 router.get('/:postId', authMiddleware, postController.getPostById);
 router.get(
@@ -18,4 +18,4 @@ router.put('/:postId', authMiddleware, postController.updatePost);
 
 router.delete('/:postId', authMiddleware, postController.deletePost);
 
-module.exports = router;
+export default router;

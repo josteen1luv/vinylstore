@@ -1,18 +1,18 @@
-const fs = require('fs');
-const path = require('path');
+import fs from 'fs';
+import path from 'path';
 
-const logger = require('./logger');
-const { USER_BACKUP_FILE_PATH, USER_FILE_PATH } = require('./constants');
+import logger from './logger';
+import { USER_BACKUP_FILE_PATH, USER_FILE_PATH } from './constants';
 
-const ensureBackupDirectoryExists = (backupFilePath) => {
+const ensureBackupDirectoryExists = (backupFilePath: string): void => {
     const backupDir = path.dirname(backupFilePath);
     if (!fs.existsSync(backupDir)) {
         fs.mkdirSync(backupDir, { recursive: true });
-        console.log(`Backup directory created: ${backupDir}`);
+        logger.info(`Backup directory created: ${backupDir}`);
     }
 };
 
-const backupUserData = () => {
+const backupUserData = (): void => {
     ensureBackupDirectoryExists(USER_BACKUP_FILE_PATH);
 
     const readStream = fs.createReadStream(USER_FILE_PATH);
@@ -21,7 +21,7 @@ const backupUserData = () => {
     readStream.pipe(writeStream);
 
     readStream.on('error', (err) => {
-        logger.error('Error reading user data:', err.message);
+        logger.error(`Error reading user data: ${err.message}`);
     });
 
     writeStream.on('finish', () => {
@@ -29,7 +29,7 @@ const backupUserData = () => {
     });
 
     writeStream.on('error', (err) => {
-        logger.error('Error writing backup data:', err.message);
+        logger.error(`Error writing backup data: ${err.message}`);
     });
 };
 
