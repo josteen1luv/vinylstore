@@ -51,6 +51,7 @@ $ npm run backup
 - GET /user/profile - (requires authorization), returns you a DTO of the authorized user
 - PUT /user/profile - (requires authorization), you need to provide new firstName, lastName in body in json format, returns you a DTO of the updated user
 ### Posts endpoints
+- GET /posts/ - (requires authorization), returns all posts
 - GET /posts/:postId - (requires authorization), you need to provide postId in params,returns you a DTO of the post
 - GET /posts/by-user/:userId - (requires authorization), you need to provide userId in params, returns an array of all posts created by the provided user
 - GET /posts/by-user/me - (requires authorization), returns an array of all posts created by the authorized user
