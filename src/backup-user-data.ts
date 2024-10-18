@@ -2,7 +2,7 @@ import fs from 'fs';
 import path from 'path';
 
 import logger from './logger';
-import { USER_BACKUP_FILE_PATH, USER_FILE_PATH } from './constants';
+import { USERS_BACKUP_FILE_PATH, USERS_FILE_PATH } from './constants';
 
 const ensureBackupDirectoryExists = (backupFilePath: string): void => {
     const backupDir = path.dirname(backupFilePath);
@@ -13,10 +13,10 @@ const ensureBackupDirectoryExists = (backupFilePath: string): void => {
 };
 
 const backupUserData = (): void => {
-    ensureBackupDirectoryExists(USER_BACKUP_FILE_PATH);
+    ensureBackupDirectoryExists(USERS_BACKUP_FILE_PATH);
 
-    const readStream = fs.createReadStream(USER_FILE_PATH);
-    const writeStream = fs.createWriteStream(USER_BACKUP_FILE_PATH);
+    const readStream = fs.createReadStream(USERS_FILE_PATH);
+    const writeStream = fs.createWriteStream(USERS_BACKUP_FILE_PATH);
 
     readStream.pipe(writeStream);
 
