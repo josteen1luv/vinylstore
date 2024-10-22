@@ -11,7 +11,10 @@ import { AuthService } from './auth.service';
             signOptions: { expiresIn: '1h' },
         }),
     ],
-    providers: [AuthService, AuthGuard],
+    providers: [
+        { provide: 'AUTH_SERVICE', useClass: AuthService },
+        { provide: 'AUTH_GUARD', useClass: AuthGuard },
+    ],
     exports: [AuthService, AuthGuard],
 })
 export class AuthModule {}

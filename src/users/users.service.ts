@@ -19,7 +19,9 @@ export class UsersService {
     constructor(private eventEmitter: EventEmitter2) {
         this.jwtSecretKey = process.env.JWT_SECRET_KEY;
     }
-    async registerUser(registerUserDto: RegisterUserDto) {
+    public async registerUser(
+        registerUserDto: RegisterUserDto
+    ): Promise<UserDto> {
         try {
             const newUser = new User();
             newUser.email = registerUserDto.email.trim().toLowerCase();
@@ -50,7 +52,9 @@ export class UsersService {
             throw new HttpException(e, HttpStatus.INTERNAL_SERVER_ERROR);
         }
     }
-    async loginUser(loginUserDto: LoginUserDto) {
+    public async loginUser(
+        loginUserDto: LoginUserDto
+    ): Promise<LoginUserResponseDto> {
         const email = loginUserDto.email;
         const password = loginUserDto.password;
 
@@ -76,7 +80,7 @@ export class UsersService {
         const token = await this.signToken(user);
         return new LoginUserResponseDto(user, token);
     }
-    async getUserProfile(id: string) {
+    public async getUserProfile(id: string): Promise<UserDto> {
         const data: string = await fs.readFile(USERS_FILE_PATH, 'utf-8');
         const users: User[] = JSON.parse(data);
         const user: User | undefined = users.find(
@@ -90,7 +94,10 @@ export class UsersService {
         }
         return new UserDto(user);
     }
-    async updateUser(updateUserDto: UpdateUserDto, id: string) {
+    public async updateUser(
+        updateUserDto: UpdateUserDto,
+        id: string
+    ): Promise<UserDto> {
         const data: string = await fs.readFile(USERS_FILE_PATH, 'utf-8');
         const users: User[] = JSON.parse(data);
 
@@ -112,7 +119,7 @@ export class UsersService {
         await fs.writeFile(USERS_FILE_PATH, JSON.stringify(users, null, 2));
         return new UserDto(users[userIndex]);
     }
-    async signToken(user: User) {
+    private async signToken(user: User) {
         const payload: JwtPayload = {
             id: user.id,
         };

@@ -12,4 +12,10 @@ export const USERS_BACKUP_FILE_PATH = path.join(
     './data-backup/users-backup.json'
 );
 
+export const TITLE_MIN_LENGTH = 3;
+export const DESCRIPTION_MIN_LENGTH = 10;
+export const PASSWORD_MIN_LENGTH = 6;
+export const FIRSTNAME_MIN_LENGTH = 2;
+export const LASTNAME_MIN_LENGTH = 2;
+
 export const BCRYPT_SALT: number = 5;

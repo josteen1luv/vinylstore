@@ -16,16 +16,16 @@ import { Like } from './like.entity';
 
 @Injectable()
 export class PostsService {
-    async getAllPosts() {
+    public async getAllPosts(): Promise<PostDto[]> {
         const data: string = await fs.readFile(POSTS_FILE_PATH, 'utf-8');
         const posts: Post[] = JSON.parse(data);
         return posts.map((post: Post) => new PostDto(post));
     }
-    async getPostById(postId: string) {
+    public async getPostById(postId: string): Promise<PostDto> {
         const post = await this.findPost(postId);
         return new PostDto(post);
     }
-    async getPostByUser(userId: string) {
+    public async getPostByUser(userId: string): Promise<PostDto[]> {
         const userData: string = await fs.readFile(USERS_FILE_PATH, 'utf-8');
         const users: User[] = JSON.parse(userData);
         const isUser: User | undefined = users.find(
@@ -44,7 +44,10 @@ export class PostsService {
         );
         return filteredPosts.map((post: Post) => new PostDto(post));
     }
-    async createPost(createPostDto: CreatePostDto, userId: string) {
+    public async createPost(
+        createPostDto: CreatePostDto,
+        userId: string
+    ): Promise<PostDto> {
         const data: string = await fs.readFile(POSTS_FILE_PATH, 'utf-8');
         const posts: Post[] = JSON.parse(data);
 
@@ -61,11 +64,11 @@ export class PostsService {
 
         return new PostDto(newPost);
     }
-    async updatePost(
+    public async updatePost(
         updatePostDto: UpdatePostDto,
         postId: string,
         userId: string
-    ) {
+    ): Promise<PostDto> {
         const data: string = await fs.readFile(POSTS_FILE_PATH, 'utf-8');
         const posts: Post[] = JSON.parse(data);
 
@@ -77,7 +80,7 @@ export class PostsService {
 
         return new PostDto(posts[postIndex]);
     }
-    async deletePost(postId: string, userId: string) {
+    public async deletePost(postId: string, userId: string): Promise<void> {
         const data: string = await fs.readFile(POSTS_FILE_PATH, 'utf-8');
         const posts: Post[] = JSON.parse(data);
         const postIndex = this.findPostIndex(posts, postId, userId);
@@ -90,7 +93,11 @@ export class PostsService {
             JSON.stringify(filteredPosts, null, 2)
         );
     }
-    findPostIndex(posts: Post[], postId: string, userId: string) {
+    private findPostIndex(
+        posts: Post[],
+        postId: string,
+        userId: string
+    ): number {
         const postIndex = posts.findIndex((post) => post.id === postId);
         if (postIndex === -1) {
             throw new HttpException(
@@ -107,7 +114,7 @@ export class PostsService {
         }
         return postIndex;
     }
-    async LikePost(postId: string, userId: string) {
+    public async likePost(postId: string, userId: string): Promise<string> {
         await this.findPost(postId);
 
         const likeData: string = await fs.readFile(LIKES_FILE_PATH, 'utf-8');
@@ -134,7 +141,7 @@ export class PostsService {
         await fs.writeFile(LIKES_FILE_PATH, JSON.stringify(likes, null, 2));
         return `You successfully liked this post (postId: ${postId}).`;
     }
-    async findPost(postId: string) {
+    private async findPost(postId: string): Promise<Post> {
         const postData: string = await fs.readFile(POSTS_FILE_PATH, 'utf-8');
         const posts: Post[] = JSON.parse(postData);
         const post: Post = posts.find((post) => post.id === postId);

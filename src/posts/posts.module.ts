@@ -7,6 +7,6 @@ import { PostsService } from './posts.service';
 @Module({
     imports: [AuthModule],
     controllers: [PostsController],
-    providers: [PostsService],
+    providers: [{ provide: 'POSTS_SERVICE', useClass: PostsService }],
 })
 export class PostsModule {}

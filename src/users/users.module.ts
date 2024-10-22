@@ -8,6 +8,12 @@ import { UserProfileUpdatedListener } from './listeners/user-profile-updated.lis
 @Module({
     imports: [AuthModule],
     controllers: [UsersController],
-    providers: [UsersService, UserProfileUpdatedListener],
+    providers: [
+        { provide: 'USERS_SERVICE', useClass: UsersService },
+        {
+            provide: 'USER_PROFILE_UPDATED_LISTENER',
+            useClass: UserProfileUpdatedListener,
+        },
+    ],
 })
 export class UsersModule {}

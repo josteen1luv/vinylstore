@@ -21,18 +21,17 @@ import { CreatePostDto } from './dtos/create-post.dto';
 import { UpdatePostDto } from './dtos/update-post.dto';
 
 @Controller('posts')
+@UseGuards(AuthGuard)
 export class PostsController {
     constructor(private readonly postsService: PostsService) {}
 
     @Get()
-    @UseGuards(AuthGuard)
     @ApiBearerAuth('access-token')
     @ApiOkResponse({ type: [PostDto] })
     async getAllPosts(): Promise<PostDto[]> {
         return this.postsService.getAllPosts();
     }
     @Get(':postId')
-    @UseGuards(AuthGuard)
     @ApiBearerAuth('access-token')
     @ApiParam({ name: 'postId', required: true, description: 'ID of the post' })
     @ApiOkResponse({ type: PostDto })
@@ -41,7 +40,6 @@ export class PostsController {
     }
 
     @Get('by-user/me')
-    @UseGuards(AuthGuard)
     @ApiBearerAuth('access-token')
     @ApiOkResponse({ type: [PostDto] })
     async getAuthenticatedUserPosts(@Req() req: Request): Promise<PostDto[]> {
@@ -50,7 +48,6 @@ export class PostsController {
     }
 
     @Get('by-user/:userId')
-    @UseGuards(AuthGuard)
     @ApiBearerAuth('access-token')
     @ApiParam({ name: 'userId', required: true, description: 'ID of the user' })
     @ApiOkResponse({ type: [PostDto] })
@@ -59,7 +56,6 @@ export class PostsController {
     }
 
     @Post()
-    @UseGuards(AuthGuard)
     @ApiBearerAuth('access-token')
     @ApiOkResponse({ type: PostDto })
     async createPost(
@@ -71,7 +67,6 @@ export class PostsController {
     }
 
     @Put(':postId')
-    @UseGuards(AuthGuard)
     @ApiBearerAuth('access-token')
     @ApiParam({ name: 'postId', required: true, description: 'ID of the post' })
     @ApiOkResponse({ type: PostDto })
@@ -85,7 +80,6 @@ export class PostsController {
     }
 
     @Delete(':postId')
-    @UseGuards(AuthGuard)
     @ApiParam({ name: 'postId', required: true, description: 'ID of the post' })
     @ApiBearerAuth('access-token')
     async deletePost(
@@ -103,14 +97,13 @@ export class PostsController {
     @Put('/like/:postId')
     @ApiBearerAuth('access-token')
     @ApiParam({ name: 'postId', required: true, description: 'ID of the post' })
-    @UseGuards(AuthGuard)
     async LikePost(
         @Req() req: Request,
         @Param('postId') postId: string,
         @Res() res: Response
     ): Promise<void> {
         const userId: string = req.user.id;
-        const message = await this.postsService.LikePost(postId, userId);
+        const message = await this.postsService.likePost(postId, userId);
         res.status(HttpStatus.OK).json({
             message,
         });

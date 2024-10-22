@@ -1,5 +1,10 @@
 import { IsString, IsEmail, MinLength } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
+import {
+    FIRSTNAME_MIN_LENGTH,
+    LASTNAME_MIN_LENGTH,
+    PASSWORD_MIN_LENGTH,
+} from '../../constants';
 
 export class RegisterUserDto {
     @ApiProperty()
@@ -8,16 +13,16 @@ export class RegisterUserDto {
 
     @ApiProperty()
     @IsString()
-    @MinLength(6)
+    @MinLength(PASSWORD_MIN_LENGTH)
     readonly password: string;
 
     @ApiProperty()
     @IsString()
-    @MinLength(2)
+    @MinLength(FIRSTNAME_MIN_LENGTH)
     readonly firstName: string;
 
     @ApiProperty()
     @IsString()
-    @MinLength(2)
+    @MinLength(LASTNAME_MIN_LENGTH)
     readonly lastName: string;
 }
