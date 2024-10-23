@@ -4,6 +4,11 @@ import { EventEmitterModule } from '@nestjs/event-emitter';
 import { UsersModule } from '../users/users.module';
 import { PostsModule } from '../posts/posts.module';
 import { HealthModule } from '../health/health.module';
+import { SequelizeModule } from '@nestjs/sequelize';
+import config from '../../config';
+import { User } from '../users/user.entity';
+import { Post } from '../posts/post.entity';
+import { Like } from '../posts/like.entity';
 
 @Module({
     imports: [
@@ -11,6 +16,10 @@ import { HealthModule } from '../health/health.module';
         PostsModule,
         HealthModule,
         EventEmitterModule.forRoot(),
+        SequelizeModule.forRoot({
+            ...config.database,
+            models: [User, Post, Like],
+        }),
     ],
 })
 export class AppModule {}

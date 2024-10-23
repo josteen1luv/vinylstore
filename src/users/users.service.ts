@@ -1,75 +1,86 @@
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { JwtPayload, sign } from 'jsonwebtoken';
 import bcrypt from 'bcrypt';
-import fs from 'fs/promises';
-import { v4 } from 'uuid';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 
-import { BCRYPT_SALT, USERS_FILE_PATH } from '../constants';
+import {
+    BCRYPT_SALT,
+    COUNT_QUERY,
+    QUERY_USERS_WITH_FIRST_POST,
+} from '../constants';
 import { User } from './user.entity';
 import { UserDto } from './dtos/user.dto';
 import { LoginUserDto } from './dtos/login-user.dto';
 import { RegisterUserDto } from './dtos/register-user.dto';
 import { LoginUserResponseDto } from './dtos/login-user-response.dto';
 import { UpdateUserDto } from './dtos/update-user.dto';
+import { InjectModel } from '@nestjs/sequelize';
+import { Pagination } from '../shared/types/pagination';
+import { PaginationResponseDto } from '../shared/dtos/pagination.dto';
+import { UserWithFirstPostDto } from './dtos/user-with-first-post.dto';
+import { FirstPostDto } from '../posts/dtos/first-post.dto';
+import { QueryTypes } from 'sequelize';
+import { UserWithFirstPostRow } from '../shared/types/user-with-first-post';
+
+type CountResult = {
+    total: number;
+};
 
 @Injectable()
 export class UsersService {
     private readonly jwtSecretKey: string;
-    constructor(private eventEmitter: EventEmitter2) {
+    constructor(
+        private eventEmitter: EventEmitter2,
+        @InjectModel(User) private readonly userModel: typeof User
+    ) {
         this.jwtSecretKey = process.env.JWT_SECRET_KEY;
     }
     public async registerUser(
         registerUserDto: RegisterUserDto
     ): Promise<UserDto> {
-        try {
-            const newUser = new User();
-            newUser.email = registerUserDto.email.trim().toLowerCase();
+        const existingUser = await this.userModel.findOne({
+            where: { email: registerUserDto.email.trim().toLowerCase() },
+        });
 
-            const data: string = await fs.readFile(USERS_FILE_PATH, 'utf-8');
-            const users: User[] = JSON.parse(data);
-            if (users.find((user: User) => user.email === newUser.email)) {
-                throw new HttpException(
-                    `User with email '${newUser.email}' already exists`,
-                    HttpStatus.CONFLICT
-                );
-            }
-            newUser.id = v4();
-            newUser.firstName = registerUserDto.firstName;
-            newUser.lastName = registerUserDto.lastName;
-            newUser.password = await bcrypt.hash(
-                registerUserDto.password,
-                BCRYPT_SALT
+        if (existingUser) {
+            throw new HttpException(
+                `User with email '${registerUserDto.email}' already exists`,
+                HttpStatus.CONFLICT
             );
-
-            users.push(newUser);
-            await fs.writeFile(USERS_FILE_PATH, JSON.stringify(users, null, 2));
-            return new UserDto(newUser);
-        } catch (e) {
-            if (e instanceof HttpException) {
-                throw e;
-            }
-            throw new HttpException(e, HttpStatus.INTERNAL_SERVER_ERROR);
         }
+
+        const hashedPassword = await bcrypt.hash(
+            registerUserDto.password,
+            BCRYPT_SALT
+        );
+
+        const newUser = await this.userModel.create({
+            email: registerUserDto.email.trim().toLowerCase(),
+            firstName: registerUserDto.firstName,
+            lastName: registerUserDto.lastName,
+            password: hashedPassword,
+        });
+
+        return new UserDto(newUser);
     }
     public async loginUser(
         loginUserDto: LoginUserDto
     ): Promise<LoginUserResponseDto> {
-        const email = loginUserDto.email;
-        const password = loginUserDto.password;
+        const user = await this.userModel.findOne({
+            where: { email: loginUserDto.email },
+        });
 
-        const data: string = await fs.readFile(USERS_FILE_PATH, 'utf-8');
-        const users: User[] = JSON.parse(data);
-        const user: User | undefined = users.find(
-            (user) => user.email === email
-        );
         if (!user) {
             throw new HttpException(
                 'Invalid email or password.',
                 HttpStatus.BAD_REQUEST
             );
         }
-        const isMatch = await bcrypt.compare(password, user.password);
+
+        const isMatch = await bcrypt.compare(
+            loginUserDto.password,
+            user.password
+        );
         if (!isMatch) {
             throw new HttpException(
                 'Invalid email or password.',
@@ -81,11 +92,7 @@ export class UsersService {
         return new LoginUserResponseDto(user, token);
     }
     public async getUserProfile(id: string): Promise<UserDto> {
-        const data: string = await fs.readFile(USERS_FILE_PATH, 'utf-8');
-        const users: User[] = JSON.parse(data);
-        const user: User | undefined = users.find(
-            (user: User) => user.id === id
-        );
+        const user = await this.userModel.findByPk(id);
         if (!user) {
             throw new HttpException(
                 'User with given id not found',
@@ -98,26 +105,22 @@ export class UsersService {
         updateUserDto: UpdateUserDto,
         id: string
     ): Promise<UserDto> {
-        const data: string = await fs.readFile(USERS_FILE_PATH, 'utf-8');
-        const users: User[] = JSON.parse(data);
-
-        const userIndex: number = users.findIndex(
-            (user: User) => user.id === id
-        );
-        if (userIndex === -1) {
+        const user = await this.userModel.findByPk(id);
+        if (!user) {
             throw new HttpException('User not found.', HttpStatus.NOT_FOUND);
         }
 
-        users[userIndex].firstName = updateUserDto.firstName;
-        users[userIndex].lastName = updateUserDto.lastName;
+        user.firstName = updateUserDto.firstName;
+        user.lastName = updateUserDto.lastName;
+
+        await user.save();
 
         this.eventEmitter.emit('profileUpdated', {
-            email: users[userIndex].email,
-            firstName: users[userIndex].firstName,
+            email: user.email,
+            firstName: user.firstName,
         });
 
-        await fs.writeFile(USERS_FILE_PATH, JSON.stringify(users, null, 2));
-        return new UserDto(users[userIndex]);
+        return new UserDto(user);
     }
     private async signToken(user: User) {
         const payload: JwtPayload = {
@@ -125,5 +128,45 @@ export class UsersService {
         };
 
         return sign(payload, this.jwtSecretKey, { expiresIn: '1h' });
+    }
+
+    async getUsersWithFirstPost({
+        page = 1,
+        limit = 5,
+        sortBy = 'createdAt',
+        order = 'DESC',
+    }: Pagination): Promise<PaginationResponseDto<UserWithFirstPostDto>> {
+        const offset = (page - 1) * limit;
+
+        const replacements = { limit, offset };
+
+        const result =
+            await this.userModel.sequelize.query<UserWithFirstPostRow>(
+                QUERY_USERS_WITH_FIRST_POST(sortBy, order),
+                {
+                    type: QueryTypes.SELECT,
+                    replacements,
+                }
+            );
+
+        const countResult = await this.userModel.sequelize.query<CountResult>(
+            COUNT_QUERY,
+            {
+                type: QueryTypes.SELECT,
+            }
+        );
+
+        const total = countResult[0]?.total || 0;
+        const users = result.map(
+            (row: UserWithFirstPostRow): UserWithFirstPostDto => {
+                return new UserWithFirstPostDto(
+                    row.userId,
+                    new FirstPostDto(row),
+                    row.likeCount
+                );
+            }
+        );
+
+        return { items: users, total, page, limit };
     }
 }

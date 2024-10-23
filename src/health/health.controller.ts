@@ -1,7 +1,8 @@
 import { Controller, Get, HttpStatus, Res } from '@nestjs/common';
 import { Response } from 'express';
 
-import { version } from '../../package.json';
+// because of importing outside of src directory nest compiles to dist incorrectly
+// import { version } from '../../package.json';
 
 @Controller('health')
 export class HealthController {
@@ -17,7 +18,7 @@ export class HealthController {
             };
 
             res.set(headers);
-            res.status(HttpStatus.OK).json(version);
+            res.status(HttpStatus.OK).json({ version: '1.0.0' });
         } catch (error) {
             res.status(HttpStatus.INTERNAL_SERVER_ERROR).json({
                 message: 'Internal Server Error',

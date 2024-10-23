@@ -2,6 +2,7 @@ import {
     Body,
     Controller,
     Get,
+    Inject,
     Post,
     Put,
     Req,
@@ -17,10 +18,17 @@ import { LoginUserDto } from './dtos/login-user.dto';
 import { UserDto } from './dtos/user.dto';
 import { LoginUserResponseDto } from './dtos/login-user-response.dto';
 import { UpdateUserDto } from './dtos/update-user.dto';
+import { PaginationQuery } from '../shared/decorators/pagination.decorator';
+import { Pagination } from '../shared/types/pagination';
+import { ApiPaginationQuery } from '../shared/decorators/swagger-pagination.decorator';
+import { PaginationResponseDto } from '../shared/dtos/pagination.dto';
+import { UserWithFirstPostDto } from './dtos/user-with-first-post.dto';
 
 @Controller('users')
 export class UsersController {
-    constructor(private readonly userService: UsersService) {}
+    constructor(
+        @Inject('USERS_SERVICE') private readonly userService: UsersService
+    ) {}
 
     @Post('register')
     @ApiOkResponse({ type: UserDto })
@@ -43,6 +51,20 @@ export class UsersController {
     async getProfile(@Req() req: Request): Promise<UserDto> {
         const id: string = req.user.id;
         return this.userService.getUserProfile(id);
+    }
+
+    @Get('user-with-first-post')
+    @UseGuards(AuthGuard)
+    @ApiBearerAuth('access-token')
+    @ApiPaginationQuery()
+    @ApiOkResponse({
+        type: PaginationResponseDto,
+    })
+    async getUsersWithFirstPost(
+        @PaginationQuery()
+        pagination: Pagination
+    ): Promise<PaginationResponseDto<UserWithFirstPostDto>> {
+        return this.userService.getUsersWithFirstPost(pagination);
     }
 
     @Put('profile')

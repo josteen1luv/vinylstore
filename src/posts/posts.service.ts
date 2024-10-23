@@ -1,67 +1,85 @@
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
-import { promises as fs } from 'fs';
-import { v4 } from 'uuid';
 
 import { Post } from './post.entity';
-import {
-    LIKES_FILE_PATH,
-    POSTS_FILE_PATH,
-    USERS_FILE_PATH,
-} from '../constants';
 import { PostDto } from './dtos/post.dto';
 import { CreatePostDto } from './dtos/create-post.dto';
 import { UpdatePostDto } from './dtos/update-post.dto';
 import { User } from '../users/user.entity';
 import { Like } from './like.entity';
+import { InjectModel } from '@nestjs/sequelize';
+import { PaginationResponseDto } from '../shared/dtos/pagination.dto';
+import { Pagination } from '../shared/types/pagination';
 
 @Injectable()
 export class PostsService {
-    public async getAllPosts(): Promise<PostDto[]> {
-        const data: string = await fs.readFile(POSTS_FILE_PATH, 'utf-8');
-        const posts: Post[] = JSON.parse(data);
-        return posts.map((post: Post) => new PostDto(post));
+    constructor(
+        @InjectModel(Post)
+        private readonly postModel: typeof Post,
+        @InjectModel(Like)
+        private readonly likeModel: typeof Like
+    ) {}
+
+    public async getAllPosts({
+        page = 1,
+        limit = 5,
+        sortBy = 'createdAt',
+        order = 'DESC',
+    }: Pagination): Promise<PaginationResponseDto<PostDto>> {
+        const { count, rows } = await this.postModel.findAndCountAll({
+            order: [[sortBy, order]],
+            limit,
+            offset: (page - 1) * limit,
+        });
+
+        const posts = rows.map((post: Post) => new PostDto(post));
+        return { items: posts, total: count, page, limit };
     }
     public async getPostById(postId: string): Promise<PostDto> {
-        const post = await this.findPost(postId);
+        const post = await this.postModel.findByPk(postId);
+        if (!post) {
+            throw new HttpException(
+                'Post with given id not found',
+                HttpStatus.NOT_FOUND
+            );
+        }
         return new PostDto(post);
     }
-    public async getPostByUser(userId: string): Promise<PostDto[]> {
-        const userData: string = await fs.readFile(USERS_FILE_PATH, 'utf-8');
-        const users: User[] = JSON.parse(userData);
-        const isUser: User | undefined = users.find(
-            (user) => user.id === userId
-        );
-        if (!isUser) {
+    public async getPostByUser(
+        {
+            page = 1,
+            limit = 5,
+            sortBy = 'createdAt',
+            order = 'DESC',
+        }: Pagination,
+        userId: string
+    ): Promise<PaginationResponseDto<PostDto>> {
+        const user = await User.findByPk(userId);
+        if (!user) {
             throw new HttpException(
                 'User with given id not found',
                 HttpStatus.NOT_FOUND
             );
         }
-        const postData: string = await fs.readFile(POSTS_FILE_PATH, 'utf-8');
-        const posts: Post[] = JSON.parse(postData);
-        const filteredPosts: Post[] = posts.filter(
-            (post) => post.authorId === userId
-        );
-        return filteredPosts.map((post: Post) => new PostDto(post));
+
+        const { count, rows } = await this.postModel.findAndCountAll({
+            where: { authorId: userId },
+            order: [[sortBy, order]],
+            limit,
+            offset: (page - 1) * limit,
+        });
+
+        const posts = rows.map((post: Post) => new PostDto(post));
+        return { items: posts, total: count, page, limit };
     }
     public async createPost(
         createPostDto: CreatePostDto,
         userId: string
     ): Promise<PostDto> {
-        const data: string = await fs.readFile(POSTS_FILE_PATH, 'utf-8');
-        const posts: Post[] = JSON.parse(data);
-
-        const newPost = new Post();
-        newPost.id = v4();
-        newPost.title = createPostDto.title;
-        newPost.description = createPostDto.description;
-        newPost.createdAt = new Date().toISOString();
-        newPost.authorId = userId;
-
-        posts.push(newPost);
-
-        await fs.writeFile(POSTS_FILE_PATH, JSON.stringify(posts, null, 2));
-
+        const newPost = await this.postModel.create({
+            title: createPostDto.title,
+            description: createPostDto.description,
+            authorId: userId,
+        });
         return new PostDto(newPost);
     }
     public async updatePost(
@@ -69,82 +87,52 @@ export class PostsService {
         postId: string,
         userId: string
     ): Promise<PostDto> {
-        const data: string = await fs.readFile(POSTS_FILE_PATH, 'utf-8');
-        const posts: Post[] = JSON.parse(data);
-
-        const postIndex = this.findPostIndex(posts, postId, userId);
-        posts[postIndex].title = updatePostDto.title;
-        posts[postIndex].description = updatePostDto.description;
-
-        await fs.writeFile(POSTS_FILE_PATH, JSON.stringify(posts, null, 2));
-
-        return new PostDto(posts[postIndex]);
-    }
-    public async deletePost(postId: string, userId: string): Promise<void> {
-        const data: string = await fs.readFile(POSTS_FILE_PATH, 'utf-8');
-        const posts: Post[] = JSON.parse(data);
-        const postIndex = this.findPostIndex(posts, postId, userId);
-
-        const filteredPosts: Post[] = posts.filter(
-            (post: Post) => post.id !== posts[postIndex].id
-        );
-        await fs.writeFile(
-            POSTS_FILE_PATH,
-            JSON.stringify(filteredPosts, null, 2)
-        );
-    }
-    private findPostIndex(
-        posts: Post[],
-        postId: string,
-        userId: string
-    ): number {
-        const postIndex = posts.findIndex((post) => post.id === postId);
-        if (postIndex === -1) {
-            throw new HttpException(
-                'Post with given id not found',
-                HttpStatus.NOT_FOUND
-            );
-        }
-        const isOwner = posts[postIndex].authorId === userId;
-        if (!isOwner) {
+        const post = await this.findPost(postId);
+        if (post.authorId !== userId) {
             throw new HttpException(
                 'Not authorized to update this post',
                 HttpStatus.UNAUTHORIZED
             );
         }
-        return postIndex;
+
+        post.title = updatePostDto.title;
+        post.description = updatePostDto.description;
+        await post.save();
+
+        return new PostDto(post);
     }
+    public async deletePost(postId: string, userId: string): Promise<void> {
+        const post = await this.findPost(postId);
+        if (post.authorId !== userId) {
+            throw new HttpException(
+                'Not authorized to delete this post',
+                HttpStatus.UNAUTHORIZED
+            );
+        }
+
+        await post.destroy();
+    }
+
     public async likePost(postId: string, userId: string): Promise<string> {
         await this.findPost(postId);
 
-        const likeData: string = await fs.readFile(LIKES_FILE_PATH, 'utf-8');
-        const likes: Like[] = JSON.parse(likeData);
-        const LikeByUser: Like | undefined = likes
-            .filter((like) => like.postId === postId)
-            .find((like) => like.userId === userId);
-        if (LikeByUser) {
-            const filteredLikes = likes.filter(
-                (like) => like.id !== LikeByUser.id
-            );
-            await fs.writeFile(
-                LIKES_FILE_PATH,
-                JSON.stringify(filteredLikes, null, 2)
-            );
+        const existingLike = await this.likeModel.findOne({
+            where: { postId, userId },
+        });
+
+        if (existingLike) {
+            await existingLike.destroy();
             return `You successfully removed like on this post (postId: ${postId}).`;
         }
-        const newLike = new Like();
-        newLike.id = v4();
-        newLike.postId = postId;
-        newLike.userId = userId;
 
-        likes.push(newLike);
-        await fs.writeFile(LIKES_FILE_PATH, JSON.stringify(likes, null, 2));
+        await this.likeModel.create({
+            postId,
+            userId,
+        });
         return `You successfully liked this post (postId: ${postId}).`;
     }
     private async findPost(postId: string): Promise<Post> {
-        const postData: string = await fs.readFile(POSTS_FILE_PATH, 'utf-8');
-        const posts: Post[] = JSON.parse(postData);
-        const post: Post = posts.find((post) => post.id === postId);
+        const post = await this.postModel.findByPk(postId);
         if (!post) {
             throw new HttpException(
                 'Post with given id not found',

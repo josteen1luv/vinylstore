@@ -24,5 +24,5 @@ export class PostDto {
     readonly authorId: string;
 
     @ApiProperty()
-    readonly createdAt: string;
+    readonly createdAt: Date;
 }

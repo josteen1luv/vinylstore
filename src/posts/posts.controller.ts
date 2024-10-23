@@ -4,6 +4,7 @@ import {
     Delete,
     Get,
     HttpStatus,
+    Inject,
     Param,
     Post,
     Put,
@@ -12,25 +13,44 @@ import {
     UseGuards,
 } from '@nestjs/common';
 import { Request, Response } from 'express';
-import { ApiBearerAuth, ApiOkResponse, ApiParam } from '@nestjs/swagger';
+import {
+    ApiBearerAuth,
+    ApiOkResponse,
+    ApiOperation,
+    ApiParam,
+} from '@nestjs/swagger';
 
 import { AuthGuard } from '../auth/auth.guard';
 import { PostsService } from './posts.service';
 import { PostDto } from './dtos/post.dto';
 import { CreatePostDto } from './dtos/create-post.dto';
 import { UpdatePostDto } from './dtos/update-post.dto';
+import { PaginationResponseDto } from '../shared/dtos/pagination.dto';
+import { ApiPaginationQuery } from '../shared/decorators/swagger-pagination.decorator';
+import { PaginationQuery } from '../shared/decorators/pagination.decorator';
+import { Pagination } from '../shared/types/pagination';
 
 @Controller('posts')
 @UseGuards(AuthGuard)
 export class PostsController {
-    constructor(private readonly postsService: PostsService) {}
+    constructor(
+        @Inject('POSTS_SERVICE') private readonly postsService: PostsService
+    ) {}
 
     @Get()
     @ApiBearerAuth('access-token')
-    @ApiOkResponse({ type: [PostDto] })
-    async getAllPosts(): Promise<PostDto[]> {
-        return this.postsService.getAllPosts();
+    @ApiOperation({ summary: 'Get all posts with pagination' })
+    @ApiPaginationQuery()
+    @ApiOkResponse({
+        type: PaginationResponseDto,
+    })
+    async getAllPosts(
+        @PaginationQuery()
+        pagination: Pagination
+    ): Promise<PaginationResponseDto<PostDto>> {
+        return this.postsService.getAllPosts(pagination);
     }
+
     @Get(':postId')
     @ApiBearerAuth('access-token')
     @ApiParam({ name: 'postId', required: true, description: 'ID of the post' })
@@ -41,18 +61,34 @@ export class PostsController {
 
     @Get('by-user/me')
     @ApiBearerAuth('access-token')
-    @ApiOkResponse({ type: [PostDto] })
-    async getAuthenticatedUserPosts(@Req() req: Request): Promise<PostDto[]> {
+    @ApiOperation({ summary: 'Get my posts with pagination' })
+    @ApiPaginationQuery()
+    @ApiOkResponse({
+        type: PaginationResponseDto,
+    })
+    async getAuthenticatedUserPosts(
+        @PaginationQuery()
+        pagination: Pagination,
+        @Req() req: Request
+    ): Promise<PaginationResponseDto<PostDto>> {
         const userId: string = req.user.id;
-        return this.postsService.getPostByUser(userId);
+        return this.postsService.getPostByUser(pagination, userId);
     }
 
     @Get('by-user/:userId')
     @ApiBearerAuth('access-token')
     @ApiParam({ name: 'userId', required: true, description: 'ID of the user' })
-    @ApiOkResponse({ type: [PostDto] })
-    async getUserPosts(@Param('userId') userId: string): Promise<PostDto[]> {
-        return this.postsService.getPostByUser(userId);
+    @ApiOperation({ summary: 'Get user posts with pagination' })
+    @ApiPaginationQuery()
+    @ApiOkResponse({
+        type: PaginationResponseDto,
+    })
+    async getUserPosts(
+        @PaginationQuery()
+        pagination: Pagination,
+        @Param('userId') userId: string
+    ): Promise<PaginationResponseDto<PostDto>> {
+        return this.postsService.getPostByUser(pagination, userId);
     }
 
     @Post()

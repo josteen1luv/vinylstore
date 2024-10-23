@@ -15,6 +15,6 @@ import { AuthService } from './auth.service';
         { provide: 'AUTH_SERVICE', useClass: AuthService },
         { provide: 'AUTH_GUARD', useClass: AuthGuard },
     ],
-    exports: [AuthService, AuthGuard],
+    exports: ['AUTH_SERVICE', 'AUTH_GUARD'],
 })
 export class AuthModule {}
