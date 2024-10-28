@@ -17,7 +17,15 @@ import { Like } from '../posts/like.entity';
         HealthModule,
         EventEmitterModule.forRoot(),
         SequelizeModule.forRoot({
-            ...config.database,
+            ...(process.env.NODE_ENV === 'test'
+                ? {
+                      dialect: 'sqlite',
+                      database: ':memory:',
+                      autoLoadModels: true,
+                      synchronize: true,
+                      logging: false,
+                  }
+                : config.database),
             models: [User, Post, Like],
         }),
     ],

@@ -36,6 +36,15 @@ $ npm run format
 #backup user data (run this after building the application)
 $ npm run backup
 ```
+```bash
+# run all tests
+$ npm run test 
+```
+```bash
+# check coverage
+$ npm run test:cov
+```
+
 ## Endpoints
 ### Important information
 

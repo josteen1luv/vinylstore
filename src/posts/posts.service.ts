@@ -16,7 +16,8 @@ export class PostsService {
         @InjectModel(Post)
         private readonly postModel: typeof Post,
         @InjectModel(Like)
-        private readonly likeModel: typeof Like
+        private readonly likeModel: typeof Like,
+        @InjectModel(User) private readonly userModel: typeof User
     ) {}
 
     public async getAllPosts({
@@ -53,7 +54,7 @@ export class PostsService {
         }: Pagination,
         userId: string
     ): Promise<PaginationResponseDto<PostDto>> {
-        const user = await User.findByPk(userId);
+        const user = await this.userModel.findByPk(userId);
         if (!user) {
             throw new HttpException(
                 'User with given id not found',

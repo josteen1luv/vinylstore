@@ -167,6 +167,6 @@ export class UsersService {
             }
         );
 
-        return { items: users, total, page, limit };
+        return new PaginationResponseDto(users, total, page, limit);
     }
 }

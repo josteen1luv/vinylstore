@@ -8,7 +8,7 @@ export class PostDto {
         this.title = post.title;
         this.description = post.description;
         this.authorId = post.authorId;
-        this.createdAt = post.createdAt;
+        this.createdAt = post.createdAt.toISOString();
     }
 
     @ApiProperty()
@@ -24,5 +24,5 @@ export class PostDto {
     readonly authorId: string;
 
     @ApiProperty()
-    readonly createdAt: Date;
+    readonly createdAt: string;
 }

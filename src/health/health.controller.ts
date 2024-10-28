@@ -8,21 +8,15 @@ import { Response } from 'express';
 export class HealthController {
     @Get()
     async health(@Res() res: Response): Promise<void> {
-        try {
-            const headers: { [key: string]: string } = {
-                'Content-Type': 'application/json',
-                'X-Powered-By': 'Node.js',
-                'Cache-Control': 'no-cache, no-store, must-revalidate',
-                Connection: 'keep-alive',
-                Date: new Date().toUTCString(),
-            };
+        const headers: { [key: string]: string } = {
+            'Content-Type': 'application/json',
+            'X-Powered-By': 'Node.js',
+            'Cache-Control': 'no-cache, no-store, must-revalidate',
+            Connection: 'keep-alive',
+            Date: new Date().toUTCString(),
+        };
 
-            res.set(headers);
-            res.status(HttpStatus.OK).json({ version: '1.0.0' });
-        } catch (error) {
-            res.status(HttpStatus.INTERNAL_SERVER_ERROR).json({
-                message: 'Internal Server Error',
-            });
-        }
+        res.set(headers);
+        res.status(HttpStatus.OK).json({ version: '1.0.0' });
     }
 }

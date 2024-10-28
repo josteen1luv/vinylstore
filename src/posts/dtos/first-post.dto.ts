@@ -7,7 +7,7 @@ export class FirstPostDto {
         this.id = userWithFirstPostRow.postId;
         this.title = userWithFirstPostRow.title;
         this.description = userWithFirstPostRow.description;
-        this.createdAt = userWithFirstPostRow.createdAt;
+        this.createdAt = userWithFirstPostRow.createdAt.toISOString();
     }
 
     @ApiProperty()
@@ -20,5 +20,5 @@ export class FirstPostDto {
     readonly description: string;
 
     @ApiProperty()
-    readonly createdAt: Date;
+    readonly createdAt: string;
 }
