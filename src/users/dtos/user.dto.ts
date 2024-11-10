@@ -1,6 +1,5 @@
 import { User } from '../user.entity';
 import { ApiProperty } from '@nestjs/swagger';
-import { Review } from '../../reviews/review.entity';
 import { ReviewDto } from '../../reviews/dtos/review.dto';
 
 export class UserDto {

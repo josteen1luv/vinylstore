@@ -53,8 +53,8 @@ export class VinylsService {
                 },
             ],
             mode: 'payment',
-            success_url: `http://localhost:3000/payments/success`,
-            cancel_url: `http://localhost:3000/payments/cancel`,
+            success_url: 'http://localhost:3000/payments/success',
+            cancel_url: 'http://localhost:3000/payments/cancel',
         });
 
         return { url: session.url };

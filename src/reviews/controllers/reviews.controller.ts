@@ -6,7 +6,6 @@ import {
     HttpStatus,
     Inject,
     Param,
-    Post,
     Put,
     Req,
     Res,
