@@ -1,15 +1,18 @@
 import {
     Body,
     Controller,
+    Delete,
     Get,
+    HttpStatus,
     Inject,
     Post,
     Put,
     Req,
+    Res,
     UseGuards,
 } from '@nestjs/common';
-import { Request } from 'express';
-import { ApiBearerAuth, ApiOkResponse } from '@nestjs/swagger';
+import { Request, Response } from 'express';
+import { ApiBearerAuth, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 
 import { AuthGuard } from '../auth/auth.guard';
 import { UsersService } from './users.service';
@@ -18,12 +21,8 @@ import { LoginUserDto } from './dtos/login-user.dto';
 import { UserDto } from './dtos/user.dto';
 import { LoginUserResponseDto } from './dtos/login-user-response.dto';
 import { UpdateUserDto } from './dtos/update-user.dto';
-import { PaginationQuery } from '../shared/decorators/pagination.decorator';
-import { Pagination } from '../shared/types/pagination';
-import { ApiPaginationQuery } from '../shared/decorators/swagger-pagination.decorator';
-import { PaginationResponseDto } from '../shared/dtos/pagination.dto';
-import { UserWithFirstPostDto } from './dtos/user-with-first-post.dto';
 
+@ApiTags('users')
 @Controller('users')
 export class UsersController {
     constructor(
@@ -53,20 +52,6 @@ export class UsersController {
         return this.userService.getUserProfile(id);
     }
 
-    @Get('user-with-first-post')
-    @UseGuards(AuthGuard)
-    @ApiBearerAuth('access-token')
-    @ApiPaginationQuery()
-    @ApiOkResponse({
-        type: PaginationResponseDto,
-    })
-    async getUsersWithFirstPost(
-        @PaginationQuery()
-        pagination: Pagination
-    ): Promise<PaginationResponseDto<UserWithFirstPostDto>> {
-        return this.userService.getUsersWithFirstPost(pagination);
-    }
-
     @Put('profile')
     @UseGuards(AuthGuard)
     @ApiBearerAuth('access-token')
@@ -77,5 +62,18 @@ export class UsersController {
     ): Promise<UserDto> {
         const id = req.user.id;
         return this.userService.updateUser(updateUserDto, id);
+    }
+
+    @Delete('profile')
+    @UseGuards(AuthGuard)
+    @ApiBearerAuth('access-token')
+    async deleteProfile(
+        @Req() req: Request,
+        @Res() res: Response
+    ): Promise<void> {
+        const id = req.user.id;
+        const message = await this.userService.deleteUser(id);
+
+        res.status(HttpStatus.OK).json(message);
     }
 }

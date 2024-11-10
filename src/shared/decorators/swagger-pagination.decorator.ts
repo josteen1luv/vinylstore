@@ -1,7 +1,7 @@
 import { applyDecorators } from '@nestjs/common';
 import { ApiQuery } from '@nestjs/swagger';
 
-export function ApiPaginationQuery() {
+export function ApiPaginationQuery(sortBy?: string[]) {
     return applyDecorators(
         ApiQuery({
             name: 'page',
@@ -21,6 +21,7 @@ export function ApiPaginationQuery() {
             name: 'sortBy',
             required: false,
             type: String,
+            enum: sortBy,
             description: 'Field to sort by (default: createdAt)',
             example: 'createdAt',
         }),

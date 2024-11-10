@@ -1,7 +1,8 @@
 import path from 'path';
+import config from './config';
 
 export const DEFAULT_PORT = 3000;
-export const PORT: number = Number(process.env.PORT) || DEFAULT_PORT;
+export const PORT: number = Number(config().base.port) || DEFAULT_PORT;
 
 export const DATA_BACKUP_FILE_PATH = path.join(
     __dirname,
@@ -16,45 +17,17 @@ export const LASTNAME_MIN_LENGTH = 2;
 
 export const BCRYPT_SALT: number = 5;
 
-export const QUERY_USERS_WITH_FIRST_POST = (
-    sortBy: string,
-    order: 'ASC' | 'DESC'
-) => `
-    SELECT 
-        u.id AS userId,
-        p.id AS postId,
-        p.title,
-        p.description,
-        p.createdAt AS postCreatedAt,
-        COUNT(l.id) AS likeCount
-    FROM 
-        users u
-    LEFT JOIN 
-        posts p ON u.id = p.authorId
-    LEFT JOIN 
-        likes l ON p.id = l.postId
-    WHERE 
-        p.id IN (
-            SELECT MIN(id)
-            FROM posts
-            WHERE authorId = u.id
-            GROUP BY authorId
-        )
-    GROUP BY 
-        u.id, p.id
-    ORDER BY 
-        ${sortBy === 'createdAt' ? 'p.createdAt' : `p.${sortBy}`} ${order}
-    LIMIT :limit OFFSET :offset;
-`;
-
-export const COUNT_QUERY = `
-    SELECT COUNT(DISTINCT u.id) AS total 
-    FROM users u
-    LEFT JOIN posts p ON u.id = p.authorId
-    WHERE p.id IN (
-        SELECT MIN(id)
-        FROM posts
-        WHERE authorId = u.id
-        GROUP BY authorId
-    );
-`;
+export const DAYS_IN_MONTH = (year: number) => [
+    31,
+    year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0) ? 29 : 28,
+    31,
+    30,
+    31,
+    30,
+    31,
+    31,
+    30,
+    31,
+    30,
+    31,
+];

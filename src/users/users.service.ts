@@ -3,11 +3,7 @@ import { JwtPayload, sign } from 'jsonwebtoken';
 import bcrypt from 'bcrypt';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 
-import {
-    BCRYPT_SALT,
-    COUNT_QUERY,
-    QUERY_USERS_WITH_FIRST_POST,
-} from '../constants';
+import { BCRYPT_SALT } from '../constants';
 import { User } from './user.entity';
 import { UserDto } from './dtos/user.dto';
 import { LoginUserDto } from './dtos/login-user.dto';
@@ -15,25 +11,22 @@ import { RegisterUserDto } from './dtos/register-user.dto';
 import { LoginUserResponseDto } from './dtos/login-user-response.dto';
 import { UpdateUserDto } from './dtos/update-user.dto';
 import { InjectModel } from '@nestjs/sequelize';
-import { Pagination } from '../shared/types/pagination';
-import { PaginationResponseDto } from '../shared/dtos/pagination.dto';
-import { UserWithFirstPostDto } from './dtos/user-with-first-post.dto';
-import { FirstPostDto } from '../posts/dtos/first-post.dto';
-import { QueryTypes } from 'sequelize';
-import { UserWithFirstPostRow } from '../shared/types/user-with-first-post';
-
-type CountResult = {
-    total: number;
-};
+import { ConfigService } from '@nestjs/config';
+import { SystemLog } from '../logs/log.entity';
+import { Review } from '../reviews/review.entity';
+import { ReviewDto } from '../reviews/dtos/review.dto';
 
 @Injectable()
 export class UsersService {
     private readonly jwtSecretKey: string;
     constructor(
         private eventEmitter: EventEmitter2,
-        @InjectModel(User) private readonly userModel: typeof User
+        private configService: ConfigService,
+        @InjectModel(User) private readonly userModel: typeof User,
+        @InjectModel(SystemLog)
+        private readonly logModel: typeof SystemLog
     ) {
-        this.jwtSecretKey = process.env.JWT_SECRET_KEY;
+        this.jwtSecretKey = this.configService.get<string>('jwt.secret');
     }
     public async registerUser(
         registerUserDto: RegisterUserDto
@@ -58,10 +51,21 @@ export class UsersService {
             email: registerUserDto.email.trim().toLowerCase(),
             firstName: registerUserDto.firstName,
             lastName: registerUserDto.lastName,
+            birthdate: registerUserDto.birthdate,
+            avatarUrl: registerUserDto.avatarUrl,
             password: hashedPassword,
         });
 
-        return new UserDto(newUser);
+        const userDto = new UserDto(newUser);
+
+        await this.logModel.create({
+            userId: userDto.id,
+            entity: 'User',
+            action: 'create',
+            data: userDto,
+            timestamp: new Date(),
+        });
+        return userDto;
     }
     public async loginUser(
         loginUserDto: LoginUserDto
@@ -92,14 +96,24 @@ export class UsersService {
         return new LoginUserResponseDto(user, token);
     }
     public async getUserProfile(id: string): Promise<UserDto> {
-        const user = await this.userModel.findByPk(id);
+        const user = await this.userModel.findByPk(id, {
+            include: [
+                {
+                    model: Review,
+                    as: 'reviews',
+                    attributes: ['id', 'content', 'rating', 'createdAt'],
+                },
+            ],
+        });
+
+        const reviews = user.reviews.map((review) => new ReviewDto(review));
         if (!user) {
             throw new HttpException(
                 'User with given id not found',
                 HttpStatus.NOT_FOUND
             );
         }
-        return new UserDto(user);
+        return new UserDto(user, reviews);
     }
     public async updateUser(
         updateUserDto: UpdateUserDto,
@@ -110,10 +124,15 @@ export class UsersService {
             throw new HttpException('User not found.', HttpStatus.NOT_FOUND);
         }
 
-        user.firstName = updateUserDto.firstName;
-        user.lastName = updateUserDto.lastName;
+        await user.update(updateUserDto);
 
-        await user.save();
+        await this.logModel.create({
+            userId: id,
+            entity: 'User',
+            action: 'update',
+            data: user,
+            timestamp: new Date(),
+        });
 
         this.eventEmitter.emit('profileUpdated', {
             email: user.email,
@@ -122,51 +141,32 @@ export class UsersService {
 
         return new UserDto(user);
     }
+
+    public async deleteUser(userId: string): Promise<string> {
+        const user = await this.userModel.findByPk(userId);
+
+        if (!user) {
+            throw new HttpException('User not found.', HttpStatus.NOT_FOUND);
+        }
+
+        await user.destroy();
+
+        await this.logModel.create({
+            userId,
+            entity: 'User',
+            action: 'delete',
+            data: user,
+            timestamp: new Date(),
+        });
+
+        return `You successfully deleted your profile (userId: ${userId}).`;
+    }
     private async signToken(user: User) {
         const payload: JwtPayload = {
             id: user.id,
+            role: user.role,
         };
 
         return sign(payload, this.jwtSecretKey, { expiresIn: '1h' });
-    }
-
-    async getUsersWithFirstPost({
-        page = 1,
-        limit = 5,
-        sortBy = 'createdAt',
-        order = 'DESC',
-    }: Pagination): Promise<PaginationResponseDto<UserWithFirstPostDto>> {
-        const offset = (page - 1) * limit;
-
-        const replacements = { limit, offset };
-
-        const result =
-            await this.userModel.sequelize.query<UserWithFirstPostRow>(
-                QUERY_USERS_WITH_FIRST_POST(sortBy, order),
-                {
-                    type: QueryTypes.SELECT,
-                    replacements,
-                }
-            );
-
-        const countResult = await this.userModel.sequelize.query<CountResult>(
-            COUNT_QUERY,
-            {
-                type: QueryTypes.SELECT,
-            }
-        );
-
-        const total = countResult[0]?.total || 0;
-        const users = result.map(
-            (row: UserWithFirstPostRow): UserWithFirstPostDto => {
-                return new UserWithFirstPostDto(
-                    row.userId,
-                    new FirstPostDto(row),
-                    row.likeCount
-                );
-            }
-        );
-
-        return new PaginationResponseDto(users, total, page, limit);
     }
 }

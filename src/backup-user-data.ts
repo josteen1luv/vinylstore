@@ -6,7 +6,7 @@ import path from 'path';
 import { Sequelize } from 'sequelize';
 import logger from './logger';
 import { DATA_BACKUP_FILE_PATH } from './constants';
-import config from '../config';
+import config from './config';
 
 const ensureBackupDirectoryExists = async (
     backupFilePath: string
@@ -30,7 +30,7 @@ const fetchDataFromTable = async (
 
 const backupDatabaseData = async (): Promise<void> => {
     await ensureBackupDirectoryExists(DATA_BACKUP_FILE_PATH);
-    const sequelize = new Sequelize(config.database);
+    const sequelize = new Sequelize(config().database);
     const tables = ['users', 'posts', 'likes'];
     const backupData: Record<string, any[]> = {};
 

@@ -1,6 +1,7 @@
-import { IsString, MinLength } from 'class-validator';
+import { IsString, Matches, MinLength, Validate } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 import { FIRSTNAME_MIN_LENGTH, LASTNAME_MIN_LENGTH } from '../../constants';
+import { IsValidDateConstraint } from '../../shared/validators/date.validator';
 
 export class UpdateUserDto {
     @ApiProperty()
@@ -12,4 +13,18 @@ export class UpdateUserDto {
     @IsString()
     @MinLength(LASTNAME_MIN_LENGTH)
     readonly lastName: string;
+
+    @ApiProperty({ example: '31/01/2000', description: 'Format: DD/MM/YYYY' })
+    @Validate(IsValidDateConstraint, {
+        message:
+            'Invalid date. Please provide a valid day/month/year combination.',
+    })
+    @Matches(/^\d{2}\/\d{2}\/\d{4}$/, {
+        message: 'Invalid date format. Use DD/MM/YYYY',
+    })
+    readonly birthdate: string;
+
+    @ApiProperty()
+    @IsString()
+    readonly avatarUrl?: string;
 }
