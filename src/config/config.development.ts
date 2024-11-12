@@ -23,12 +23,14 @@ export const config = () => ({
     google: {
         clientId: process.env.GOOGLE_CLIENT_ID,
         clientSecret: process.env.GOOGLE_CLIENT_SECRET,
-        callbackUrl: process.env.GOOGLE_CALLBACK_URL,
+        redirectUrl: process.env.GOOGLE_REDIRECT_URL_DEV,
     },
     jwt: {
         secret: process.env.JWT_SECRET_KEY,
     },
     stripe: {
         secret: process.env.STRIPE_SECRET_KEY,
+        webhook: process.env.STRIPE_WEBHOOK_SECRET,
+        completedOperation: process.env.STRIPE_OPERATION_COMPLETED_URL,
     },
 });

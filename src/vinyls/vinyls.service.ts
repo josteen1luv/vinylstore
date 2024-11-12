@@ -1,4 +1,4 @@
-import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
+import { HttpException, HttpStatus, Inject, Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/sequelize';
 import { Vinyl } from './vinyl.entity';
 import { Review } from '../reviews/review.entity';
@@ -11,6 +11,11 @@ import { Op } from 'sequelize';
 import { VinylSearch } from './vinyl-search';
 import Stripe from 'stripe';
 import { ConfigService } from '@nestjs/config';
+import { EmailService } from './vinyls-email.service';
+import { User } from '../users/user.entity';
+import { PurchasedVinyl } from './purchased-vinyl.entity';
+import { PurchaseResponse } from './types/purchaseResponse';
+import { TO_CENTS } from '../constants';
 
 @Injectable()
 export class VinylsService {
@@ -19,8 +24,12 @@ export class VinylsService {
     constructor(
         private configService: ConfigService,
         @InjectModel(Vinyl) private readonly vinylModel: typeof Vinyl,
+        @InjectModel(User) private readonly userModel: typeof User,
+        @InjectModel(PurchasedVinyl)
+        private readonly purchasedVinylModel: typeof PurchasedVinyl,
         @InjectModel(SystemLog)
-        private readonly logModel: typeof SystemLog
+        private readonly logModel: typeof SystemLog,
+        @Inject('EMAIL_SERVICE') private readonly emailService: EmailService
     ) {
         this.stripe = new Stripe(
             this.configService.get<string>('stripe.secret')
@@ -30,14 +39,15 @@ export class VinylsService {
     public async createCheckoutSession(
         vinylId: string,
         userId: string
-    ): Promise<{ url: string }> {
+    ): Promise<PurchaseResponse> {
+        const { email } = await this.userModel.findByPk(userId);
         const vinyl = await this.vinylModel.findByPk(vinylId);
 
         if (!vinyl) {
             throw new HttpException('Vinyl not found', HttpStatus.NOT_FOUND);
         }
 
-        const session = await this.stripe.checkout.sessions.create({
+        const stripeSession = await this.stripe.checkout.sessions.create({
             payment_method_types: ['card'],
             line_items: [
                 {
@@ -47,17 +57,92 @@ export class VinylsService {
                             name: vinyl.name,
                             description: vinyl.description,
                         },
-                        unit_amount: vinyl.price * 100, // TODO make a constant, because Stripe expects price in cents
+                        unit_amount: vinyl.price * TO_CENTS,
                     },
                     quantity: 1,
                 },
             ],
+            customer_email: email,
             mode: 'payment',
-            success_url: 'http://localhost:3000/payments/success',
-            cancel_url: 'http://localhost:3000/payments/cancel',
+            success_url: this.configService.get<string>(
+                'stripe.completedOperation'
+            ),
+            cancel_url: this.configService.get<string>(
+                'stripe.completedOperation'
+            ),
+            metadata: { userId, vinylId },
         });
 
-        return { url: session.url };
+        return {
+            url: stripeSession.url,
+            testcard: {
+                number: '4242 4242 4242 4242',
+                date: 'any future date',
+                cvc: 'any 3 digits',
+            },
+        };
+    }
+    public async handlePaymentSuccess(
+        session: Stripe.Checkout.Session
+    ): Promise<void> {
+        const userId = session.metadata.userId;
+        const vinylId = session.metadata.vinylId;
+        const vinyl = await this.vinylModel.findByPk(vinylId);
+
+        if (!vinyl) {
+            throw new HttpException('Vinyl not found', HttpStatus.NOT_FOUND);
+        }
+
+        await this.logModel.create({
+            userId,
+            entity: 'Vinyl',
+            action: 'purchase',
+            data: { vinylId, sessionId: session.id, status: 'success' },
+            timestamp: new Date(),
+        });
+        const { name, description, price, authorName } = vinyl;
+        await this.purchasedVinylModel.create({
+            vinylId,
+            userId,
+            name,
+            description,
+            price,
+            authorName,
+        });
+
+        const userEmail = session.customer_details.email;
+        const subject = 'Payment Successful for Your Vinyl Purchase';
+        const text = `Hello, your payment for the vinyl "${vinyl.name}" has been successfully processed. Thank you for your purchase!`;
+        await this.emailService.sendEmail(userEmail, subject, text);
+
+        console.log(`Payment successful for vinyl: ${vinyl.name}`);
+    }
+
+    public async handlePaymentFailure(
+        session: Stripe.Checkout.Session
+    ): Promise<void> {
+        const userId = session.client_reference_id;
+        const vinylId = session.metadata.vinylId;
+        const vinyl = await this.vinylModel.findByPk(vinylId);
+
+        if (!vinyl) {
+            throw new HttpException('Vinyl not found', HttpStatus.NOT_FOUND);
+        }
+
+        await this.logModel.create({
+            userId,
+            entity: 'Vinyl',
+            action: 'purchase_failed',
+            data: { vinylId, sessionId: session.id, status: 'failed' },
+            timestamp: new Date(),
+        });
+
+        const userEmail = session.customer_details.email;
+        const subject = 'Payment Failed for Your Vinyl Purchase';
+        const text = `Hello, unfortunately, your payment for the vinyl "${vinyl.name}" has failed. Please try again or contact support if the issue persists.`;
+        await this.emailService.sendEmail(userEmail, subject, text);
+
+        console.log(`Payment failed for vinyl: ${vinyl.name}`);
     }
     private async fetchVinyls(
         pagination: Pagination,

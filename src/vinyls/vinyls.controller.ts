@@ -21,6 +21,7 @@ import { ApiPaginationQuery } from '../shared/decorators/swagger-pagination.deco
 import { PaginationQuery } from '../shared/decorators/pagination.decorator';
 import { AuthGuard } from '../auth/auth.guard';
 import { Request } from 'express';
+import { PurchaseResponse } from './types/purchaseResponse';
 
 @ApiTags('vinyls')
 @Controller('vinyls')
@@ -63,7 +64,7 @@ export class VinylsController {
     async purchaseVinyl(
         @Param('vinylId') vinylId: string,
         @Req() req: Request
-    ) {
+    ): Promise<PurchaseResponse> {
         const userId = req.user.id;
         return this.vinylsService.createCheckoutSession(vinylId, userId);
     }

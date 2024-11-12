@@ -7,6 +7,7 @@ import {
 } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 import {
+    EMAIL,
     FIRSTNAME_MIN_LENGTH,
     LASTNAME_MIN_LENGTH,
     PASSWORD_MIN_LENGTH,
@@ -14,24 +15,24 @@ import {
 import { IsValidDateConstraint } from '../../shared/validators/date.validator';
 
 export class RegisterUserDto {
-    @ApiProperty()
+    @ApiProperty({ example: EMAIL })
     @IsEmail()
-    readonly email: string;
+    email: string;
 
     @ApiProperty()
     @IsString()
     @MinLength(PASSWORD_MIN_LENGTH)
-    readonly password: string;
+    password: string;
 
     @ApiProperty()
     @IsString()
     @MinLength(FIRSTNAME_MIN_LENGTH)
-    readonly firstName: string;
+    firstName: string;
 
     @ApiProperty()
     @IsString()
     @MinLength(LASTNAME_MIN_LENGTH)
-    readonly lastName: string;
+    lastName: string;
 
     @ApiProperty({ example: '31/01/2000', description: 'Format: DD/MM/YYYY' })
     @Matches(/^\d{2}\/\d{2}\/\d{4}$/, {
@@ -41,9 +42,9 @@ export class RegisterUserDto {
         message:
             'Invalid date. Please provide a valid day/month/year combination.',
     })
-    readonly birthdate: string;
+    birthdate: string;
 
     @ApiProperty()
     @IsString()
-    readonly avatarUrl?: string;
+    avatarUrl: string;
 }

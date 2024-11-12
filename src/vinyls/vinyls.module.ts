@@ -10,6 +10,7 @@ import { VinylsController } from './vinyls.controller';
 import { AdminVinylsController } from './admin-vinyl.controller';
 import { SystemLog } from '../logs/log.entity';
 import { PurchasedVinyl } from './purchased-vinyl.entity';
+import { EmailService } from './vinyls-email.service';
 
 @Module({
     imports: [
@@ -23,6 +24,10 @@ import { PurchasedVinyl } from './purchased-vinyl.entity';
         ]),
     ],
     controllers: [VinylsController, AdminVinylsController],
-    providers: [{ provide: 'VINYLS_SERVICE', useClass: VinylsService }],
+    providers: [
+        { provide: 'VINYLS_SERVICE', useClass: VinylsService },
+        { provide: 'EMAIL_SERVICE', useClass: EmailService },
+    ],
+    exports: [{ provide: 'VINYLS_SERVICE', useClass: VinylsService }],
 })
 export class VinylsModule {}

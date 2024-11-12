@@ -39,9 +39,8 @@ export class User extends Model<User> {
     @Column({ allowNull: true })
     birthdate: string;
 
-    // TODO store in db link to the image
     @Column({ type: DataType.STRING, allowNull: true })
-    avatarUrl: string; // URL to the avatar image
+    avatarUrl: string;
 
     @Column({
         type: DataType.STRING,

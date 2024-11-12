@@ -1,9 +1,15 @@
 import { User } from '../user.entity';
 import { ApiProperty } from '@nestjs/swagger';
 import { ReviewDto } from '../../reviews/dtos/review.dto';
+import { PurchasedVinylDto } from '../../vinyls/dtos/purchased-vinyl.dto';
+import { EMAIL } from '../../constants';
 
 export class UserDto {
-    constructor(user: User, reviews?: ReviewDto[]) {
+    constructor(
+        user: User,
+        reviews?: ReviewDto[],
+        purchasedVinyls?: PurchasedVinylDto[]
+    ) {
         this.id = user.id;
         this.email = user.email;
         this.firstName = user.firstName;
@@ -11,12 +17,13 @@ export class UserDto {
         this.birthdate = user.birthdate;
         this.avatarUrl = user.avatarUrl;
         this.reviews = reviews;
+        this.purchasedVinyls = purchasedVinyls;
     }
 
     @ApiProperty()
     readonly id: string;
 
-    @ApiProperty()
+    @ApiProperty({ example: EMAIL })
     readonly email: string;
 
     @ApiProperty()
@@ -33,4 +40,7 @@ export class UserDto {
 
     @ApiProperty()
     readonly reviews: ReviewDto[];
+
+    @ApiProperty()
+    readonly purchasedVinyls: PurchasedVinylDto[];
 }

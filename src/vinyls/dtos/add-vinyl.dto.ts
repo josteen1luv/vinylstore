@@ -1,16 +1,15 @@
 import { IsNumber, IsString, MinLength } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
-import { DESCRIPTION_MIN_LENGTH, TITLE_MIN_LENGTH } from '../../constants';
+import { DESCRIPTION_MIN_LENGTH, VINYL_NAME_MIN_LENGTH } from '../../constants';
 
 export class AddVinylDto {
     @ApiProperty()
     @IsString()
     readonly authorName: string;
 
-    // TODO rename constant for min name length
     @ApiProperty()
     @IsString()
-    @MinLength(TITLE_MIN_LENGTH)
+    @MinLength(VINYL_NAME_MIN_LENGTH)
     readonly name: string;
 
     @ApiProperty()

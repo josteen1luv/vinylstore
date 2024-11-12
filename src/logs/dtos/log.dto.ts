@@ -17,7 +17,7 @@ export class LogDto {
     entity: 'User' | 'Review' | 'Vinyl' | 'PurchasedVinyl';
 
     @ApiProperty()
-    action: 'create' | 'update' | 'delete';
+    action: 'create' | 'update' | 'delete' | 'purchase' | 'purchase_failed';
 
     @ApiProperty()
     data: any;

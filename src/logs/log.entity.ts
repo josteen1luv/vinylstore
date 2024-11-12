@@ -22,7 +22,7 @@ export class SystemLog extends Model {
     entity: 'User' | 'Review' | 'Vinyl' | 'PurchasedVinyl';
 
     @Column(DataType.STRING)
-    action: 'create' | 'update' | 'delete';
+    action: 'create' | 'update' | 'delete' | 'purchase' | 'purchase_failed';
 
     @Column(DataType.JSON)
     data: any;

@@ -1,8 +1,12 @@
-import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
-import { JwtPayload, sign } from 'jsonwebtoken';
+import {
+    HttpException,
+    HttpStatus,
+    Inject,
+    Injectable,
+    NotFoundException,
+    UnauthorizedException,
+} from '@nestjs/common';
 import bcrypt from 'bcrypt';
-import { EventEmitter2 } from '@nestjs/event-emitter';
-
 import { BCRYPT_SALT } from '../constants';
 import { User } from './user.entity';
 import { UserDto } from './dtos/user.dto';
@@ -11,22 +15,63 @@ import { RegisterUserDto } from './dtos/register-user.dto';
 import { LoginUserResponseDto } from './dtos/login-user-response.dto';
 import { UpdateUserDto } from './dtos/update-user.dto';
 import { InjectModel } from '@nestjs/sequelize';
-import { ConfigService } from '@nestjs/config';
 import { SystemLog } from '../logs/log.entity';
 import { Review } from '../reviews/review.entity';
 import { ReviewDto } from '../reviews/dtos/review.dto';
+import { AuthService } from '../auth/auth.service';
+import { PurchasedVinyl } from '../vinyls/purchased-vinyl.entity';
+import { PurchasedVinylDto } from '../vinyls/dtos/purchased-vinyl.dto';
+import { ManageAdminDto } from './dtos/manage-admin.dto';
 
 @Injectable()
 export class UsersService {
-    private readonly jwtSecretKey: string;
     constructor(
-        private eventEmitter: EventEmitter2,
-        private configService: ConfigService,
         @InjectModel(User) private readonly userModel: typeof User,
         @InjectModel(SystemLog)
-        private readonly logModel: typeof SystemLog
+        private readonly logModel: typeof SystemLog,
+        @Inject('AUTH_SERVICE') private readonly authService: AuthService
+    ) {}
+
+    private async validateAndFindUserForAdminOperations(
+        userId: string,
+        email: string
     ) {
-        this.jwtSecretKey = this.configService.get<string>('jwt.secret');
+        const admin = await this.userModel.findByPk(userId);
+
+        if (admin.email !== 'root@root.com') {
+            throw new UnauthorizedException(
+                'Only root user can grant admin right'
+            );
+        }
+
+        const user = await this.userModel.findOne({ where: { email } });
+
+        if (!user) {
+            throw new NotFoundException('User does not exist');
+        }
+        return user;
+    }
+    public async deleteAdmin(userId: string, manageAdminDto: ManageAdminDto) {
+        const { email } = manageAdminDto;
+        const user = await this.validateAndFindUserForAdminOperations(
+            userId,
+            email
+        );
+
+        await user.update({ role: 'user' });
+
+        return `Admin rights from ${email} have been revoked successfully`;
+    }
+    public async addAdmin(userId: string, manageAdminDto: ManageAdminDto) {
+        const { email } = manageAdminDto;
+        const user = await this.validateAndFindUserForAdminOperations(
+            userId,
+            email
+        );
+
+        await user.update({ role: 'admin' });
+
+        return `Admin rights to ${email} have been granted successfully`;
     }
     public async registerUser(
         registerUserDto: RegisterUserDto
@@ -92,7 +137,7 @@ export class UsersService {
             );
         }
 
-        const token = await this.signToken(user);
+        const token = await this.authService.signToken(user);
         return new LoginUserResponseDto(user, token);
     }
     public async getUserProfile(id: string): Promise<UserDto> {
@@ -102,6 +147,11 @@ export class UsersService {
                     model: Review,
                     as: 'reviews',
                     attributes: ['id', 'content', 'rating', 'createdAt'],
+                },
+                {
+                    model: PurchasedVinyl,
+                    as: 'purchasedVinyls',
+                    attributes: ['vinylId', 'name', 'description', 'price'],
                 },
             ],
         });
@@ -113,7 +163,11 @@ export class UsersService {
                 HttpStatus.NOT_FOUND
             );
         }
-        return new UserDto(user, reviews);
+
+        const purchasedVinyls = user.purchasedVinyls.map(
+            (vinyl) => new PurchasedVinylDto(vinyl)
+        );
+        return new UserDto(user, reviews, purchasedVinyls);
     }
     public async updateUser(
         updateUserDto: UpdateUserDto,
@@ -132,11 +186,6 @@ export class UsersService {
             action: 'update',
             data: user,
             timestamp: new Date(),
-        });
-
-        this.eventEmitter.emit('profileUpdated', {
-            email: user.email,
-            firstName: user.firstName,
         });
 
         return new UserDto(user);
@@ -160,13 +209,5 @@ export class UsersService {
         });
 
         return `You successfully deleted your profile (userId: ${userId}).`;
-    }
-    private async signToken(user: User) {
-        const payload: JwtPayload = {
-            id: user.id,
-            role: user.role,
-        };
-
-        return sign(payload, this.jwtSecretKey, { expiresIn: '1h' });
     }
 }

@@ -30,11 +30,17 @@ export class PurchasedVinyl extends Model<PurchasedVinyl> {
     })
     vinylId: string;
 
+    @Column
+    name: string;
+
     @Column({ type: DataType.TEXT })
     description: string;
 
     @Column
     price: number;
+
+    @Column
+    authorName: string;
 
     @BelongsTo(() => User)
     user: User;

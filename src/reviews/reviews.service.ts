@@ -59,7 +59,6 @@ export class ReviewsService {
         userId: string,
         adminId: string | null
     ): Promise<string> {
-        console.log(vinylId, userId, adminId);
         const review = await this.reviewModel.findOne({
             where: { userId, vinylId },
         });

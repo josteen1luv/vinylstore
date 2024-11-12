@@ -1,6 +1,4 @@
 import { Module } from '@nestjs/common';
-import { EventEmitterModule } from '@nestjs/event-emitter';
-
 import { UsersModule } from '../users/users.module';
 import { SequelizeModule } from '@nestjs/sequelize';
 import config from '../config';
@@ -14,8 +12,11 @@ import { RolesModule } from '../roles/roles.module';
 import { ReviewsModule } from '../reviews/reviews.module';
 import { SystemLog } from '../logs/log.entity';
 import { LogsModule } from '../logs/logs.module';
-import { PaymentsModule } from '../payments/payments.module';
+import { WebhooksModule } from '../webhooks/webhooks.module';
 import { PurchasedVinyl } from '../vinyls/purchased-vinyl.entity';
+import { TokenBlacklist } from '../auth/token-blacklist.entity';
+
+const models = [User, Vinyl, Review, SystemLog, PurchasedVinyl, TokenBlacklist];
 
 @Module({
     imports: [
@@ -29,8 +30,7 @@ import { PurchasedVinyl } from '../vinyls/purchased-vinyl.entity';
         RolesModule,
         ReviewsModule,
         LogsModule,
-        PaymentsModule,
-        EventEmitterModule.forRoot(),
+        WebhooksModule,
         SequelizeModule.forRootAsync({
             imports: [ConfigModule],
             inject: [ConfigService],
@@ -43,18 +43,12 @@ import { PurchasedVinyl } from '../vinyls/purchased-vinyl.entity';
                         autoLoadModels: true,
                         synchronize: true,
                         logging: false,
-                        models: [
-                            User,
-                            Vinyl,
-                            Review,
-                            SystemLog,
-                            PurchasedVinyl,
-                        ],
+                        models,
                     };
                 }
                 return {
                     ...configService.get<object>('database'),
-                    models: [User, Vinyl, Review, SystemLog, PurchasedVinyl],
+                    models,
                 };
             },
         }),
