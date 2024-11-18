@@ -180,15 +180,17 @@ export class UsersService {
 
         await user.update(updateUserDto);
 
+        const userDto = new UserDto(user);
+
         await this.logModel.create({
             userId: id,
             entity: 'User',
             action: 'update',
-            data: user,
+            data: userDto,
             timestamp: new Date(),
         });
 
-        return new UserDto(user);
+        return userDto;
     }
 
     public async deleteUser(userId: string): Promise<string> {
